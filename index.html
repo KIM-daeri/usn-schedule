@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#123A8C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="울산항 스케줄">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>울산항 스케줄</title>
+<!-- 껍데기: GitHub Pages는 파일을 최대 10분 브라우저에 저장해 두므로(max-age=600), 화면 본체(app.html)는 열 때마다 새로 받는다
+     (2026-12-24 — 화면을 고쳐 올려도 폰에 바로 반영되지 않았음, 방식은 Claude가 정함) -->
+</head>
+<body style="margin:0;background:#F2F5FB">
+<script>
+fetch("app.html?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : Promise.reject())
+  .then(t => { document.open(); document.write(t); document.close(); })
+  .catch(() => { document.body.innerHTML = '<p style="margin:40px 10px;text-align:center;font:14px sans-serif;color:#4a5468">스케줄을 불러오지 못했습니다.<br>잠시 후 다시 열어 주세요.</p>'; });
+</script>
+</body>
+</html>
