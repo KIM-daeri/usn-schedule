@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#123A8C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="울산항 스케줄">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>울산항 스케줄</title>
+<!-- 울산항 스케줄 웹앱 (사용자 지시 2026-12-24): 사무실 밖에서 폰으로 스케줄만 본다. 데이터는 AES-GCM으로 잠겨 있고(data.json),
+     비밀번호로 만든 열쇠로 기기 안에서만 푼다. 항목 = 항로·부두·선명·항차·ETA·ETB·ETD (사용자 지정), 첫 줄 항로 / 선명 / 항차, 둘째 줄 입항횟수·터미널항차, 목록 맨 위 각주 '* 세관 입항은 ETB -1시간입니다.'(2026-12-24). 화면 모양은 Claude가 정함 -->
+<style>
+  :root { --navy: #123A8C; --blue: #1A4FB8; --red: #D32F45; --bg: #F2F5FB; --ink: #1d2433; --ink-2: #4a5468; --ink-3: #8a93a6; --line: #dde3ee; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    -webkit-text-size-adjust: 100%; word-break: keep-all; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--navy); color: #fff; border-bottom: 3px solid var(--red);
+    padding: calc(10px + env(safe-area-inset-top)) 14px 10px; display: flex; align-items: center; gap: 10px; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 800; flex: 1; min-width: 0; text-align: center; letter-spacing: .5px; white-space: nowrap; }
+  header button { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 8px;
+    font-size: 12px; padding: 5px 9px; }
+  /* 양옆 같은 폭 — 제목이 가운데에 오게. 오른쪽 위 터미널 선석표 링크 (사용자 지시 2026-12-24: 웹앱 스케줄을 터미널 원본과 대조) */
+  header .side { flex: none; width: 76px; display: flex; flex-direction: column; gap: 4px; }
+  header .side.r { align-items: flex-end; }
+  header .side a { color: #fff; font-size: 11.5px; font-weight: 700; white-space: nowrap; text-decoration: underline; text-underline-offset: 2px; }
+  main { padding: 8px 10px calc(24px + env(safe-area-inset-bottom)); max-width: 640px; margin: 0 auto; }
+  .day { margin: 14px 2px 6px; padding-left: 8px; border-left: 4px solid var(--blue); font-size: 14px; font-weight: 800; color: var(--navy); }
+  .day.today::after { content: "오늘"; margin-left: 6px; padding: 1px 6px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; vertical-align: 1px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 8px; box-shadow: 0 1px 2px rgba(18,58,140,.06); }
+  /* 장금 운항 = 장금 테마 레드, 흥아 운항 = 흥아 테마 그린을 연하게 (사용자 지시 2026-12-24 — 도선 예보 강조와 같은 색 계열, 농도는 Claude가 정함) */
+  .card.skr { background: #F9E1E5; border-color: #EBB0BB; }
+  .card.has { background: #DDEFE3; border-color: #A3D2B4; }
+  .card.skr .t, .card.has .t { background: rgba(255,255,255,.75); }
+  /* 첫 줄 '항로 / 선명 / 항차' 한 줄 (사용자 지시 2026-12-24) — 넘치면 글자를 12px까지 줄여 맞춤 */
+  .top { display: flex; align-items: center; gap: 8px; }
+  .l1 { flex: 1; min-width: 0; font-size: 15px; font-weight: 800; line-height: 1.3; white-space: nowrap; overflow: hidden; }
+  .l1 i { font-style: normal; font-weight: 400; color: var(--ink-3); padding: 0 3px; }
+  .term { flex: none; padding: 2px 8px; border: 1.5px solid var(--navy); border-radius: 6px; font-size: 12px; font-weight: 800; color: var(--navy); }
+  .l2 { margin-top: 3px; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
+  .l2 b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+  /* 세관 입항 안내는 카드마다 쓰지 않고 목록 맨 위 각주 한 줄, ETB에 * 표시 (사용자 지시 2026-12-24) */
+  .note { margin: 10px 2px 0; font-size: 12px; color: var(--ink-2); font-weight: 600; }
+  .times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .t { background: var(--bg); border-radius: 8px; padding: 5px 4px; text-align: center; }
+  .t span { display: block; font-size: 11px; font-weight: 700; color: var(--ink-3); }
+  .t span sup { color: var(--red); font-size: 10px; margin-left: 1px; }
+  .t b { display: block; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .t.susp { grid-column: span 2; display: flex; align-items: center; justify-content: center; color: #b45309; font-size: 12.5px; font-weight: 800; line-height: 1.35; }
+  .msg { margin: 40px 10px; text-align: center; color: var(--ink-2); font-size: 14px; line-height: 1.6; }
+  .lock { max-width: 360px; margin: 48px auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 22px 18px; box-shadow: 0 4px 16px rgba(18,58,140,.10); }
+  .lock p { margin: 0 0 12px; text-align: center; font-size: 14px; color: var(--ink-2); }
+  .lock input[type=password] { width: 100%; font-size: 16px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .lock label { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0; font-size: 13px; color: var(--ink-2); }
+  .lock button { width: 100%; font-size: 16px; font-weight: 800; padding: 11px; border: 0; border-radius: 10px; background: var(--blue); color: #fff; }
+  .lock button:disabled { opacity: .6; }
+  .lock .err { min-height: 18px; margin-top: 10px; text-align: center; font-size: 13px; color: #c62828; font-weight: 700; }
+</style>
+</head>
+<body>
+<header><div class="side l"><button id="lockBtn" type="button" hidden>잠그기</button></div><h1>울산항 스케줄</h1>
+  <div class="side r"><a href="https://www.juct.co.kr/web/NEW/Berthwindows/berthSchedule_g.asp" target="_blank" rel="noopener">JUCT 선석표</a><a href="http://unct.co.kr/eservice/#/ES010_105" target="_blank" rel="noopener">UNCT 선석표</a></div></header>
+<main id="main"></main>
+<script>
+(() => {
+  const KEY = "usn.key";                    // 이 기기에 기억한 열쇠 {salt, raw} (비밀번호 원문은 저장하지 않음)
+  const main = document.getElementById("main"), lockBtn = document.getElementById("lockBtn");
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const tob64 = a => btoa(String.fromCharCode(...new Uint8Array(a)));
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const WD = ["일", "월", "화", "수", "목", "금", "토"];
+  const pad = n => String(n).padStart(2, "0");
+  const toDate = s => s ? new Date(s.length > 10 ? s.replace(" ", "T") : s + "T00:00") : null;
+  const fmt = s => { const d = toDate(s); return d ? `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}` : "–"; };
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const SUSP = { direct: "입항 도선 중단의 직접 영향으로 스케줄 산정 불가합니다.", indirect: "입항 도선 중단의 간접 영향으로 스케줄 산정 불가합니다." };
+  let pack = null, key = null;
+
+  async function fetchPack() {
+    const r = await fetch(`data.json?t=${Date.now()}`, { cache: "no-store" });
+    if (!r.ok) throw new Error("fetch");
+    return r.json();
+  }
+  async function derive(pw, salt, iter) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+    return crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: b64(salt), iterations: iter }, base, 256);
+  }
+  async function open(raw) {
+    const k = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(pack.iv) }, k, b64(pack.ct));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+  function saved() { try { const o = JSON.parse(localStorage.getItem(KEY) || "null"); return o && o.salt === pack.kdf.salt ? b64(o.raw) : null; } catch (e) { return null; } }
+
+  // 대시보드 선박 정보 표와 같은 범위: 오늘 00:00 ~ 다다음 주 수요일 23:59 사이 ETA, 출항(ETD 지남) 제외,
+  // ETA가 오늘 전이어도 아직 출항 전이면 남김 (01 7절 '조회 기간')
+  function visible(rows, now) {
+    const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() - (from.getDay() + 6) % 7 + 16, 23, 59, 59, 999);
+    return rows.filter(v => {
+      const eta = toDate(v.eta), etd = toDate(v.etd);
+      if (!eta || eta > to) return false;
+      if (etd && now >= etd) return false;
+      return true;
+    }).sort((a, b) => (a.eta || "").localeCompare(b.eta || ""));
+  }
+  function draw(data) {
+    lockBtn.hidden = false;
+    const now = new Date(), today = ymd(now), rows = visible(data.rows || [], now);
+    if (!rows.length) { main.innerHTML = `<div class="msg">표시할 선박이 없습니다.</div>`; return; }
+    let html = `<div class="note"><span style="color:var(--red)">*</span> 세관 입항은 ETB -1시간입니다.</div>`, last = null;
+    rows.forEach(v => {
+      const day = (v.eta || "").slice(0, 10);
+      if (day !== last) {
+        last = day;
+        const d = toDate(day);
+        html += `<div class="day${day === today ? " today" : ""}">${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})</div>`;
+      }
+      const times = `<div class="t"><span>ETA</span><b>${fmt(v.eta)}</b></div>` + (v.susp
+        ? `<div class="t susp">${SUSP[v.susp]}</div>`
+        : `<div class="t"><span>ETB<sup>*</sup></span><b>${fmt(v.etb)}</b></div><div class="t"><span>ETD</span><b>${fmt(v.etd)}</b></div>`);
+      html += `<div class="card${v.op === "SKR" ? " skr" : v.op === "HAS" ? " has" : ""}"><div class="top"><div class="l1">${esc(v.svc)}<i>/</i>${esc(v.vsl)}<i>/</i>${esc(v.voy)}</div><span class="term">${esc(v.term || "–")}</span></div>
+        <div class="l2">입항횟수: <b>${esc(v.cnt || "집계 전")}</b>, 터미널항차: <b>${esc(v.tvoy || "–")}</b></div><div class="times">${times}</div></div>`;
+    });
+    main.innerHTML = html;
+    fit();
+  }
+  function fit() {                            // 첫 줄이 넘치면 글자를 줄여 한 줄에 (12px까지)
+    main.querySelectorAll(".l1").forEach(el => {
+      el.style.fontSize = "";
+      for (let px = 15; el.scrollWidth > el.clientWidth && px > 12; px -= 0.5) el.style.fontSize = px - 0.5 + "px";
+    });
+  }
+  let fitTimer = null;
+  window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(fit, 150); });
+  function askPassword(err) {
+    lockBtn.hidden = true;
+    main.innerHTML = `<form class="lock" autocomplete="off"><p>비밀번호를 입력해 주세요.</p>
+      <input type="password" id="pw" autocomplete="current-password" required>
+      <label><input type="checkbox" id="remember" checked> 이 기기에서 기억하기</label>
+      <button type="submit" id="go">열기</button><div class="err" id="err">${esc(err || "")}</div></form>`;
+    const f = main.querySelector("form"), go = document.getElementById("go");
+    f.onsubmit = async e => {
+      e.preventDefault();
+      go.disabled = true; go.textContent = "확인 중…"; document.getElementById("err").textContent = "";
+      try {
+        const raw = await derive(document.getElementById("pw").value, pack.kdf.salt, pack.kdf.iter);
+        const data = await open(raw);
+        key = raw;
+        if (document.getElementById("remember").checked) {
+          try { localStorage.setItem(KEY, JSON.stringify({ salt: pack.kdf.salt, raw: tob64(raw) })); } catch (e2) {}
+        }
+        draw(data);
+      } catch (e2) {
+        go.disabled = false; go.textContent = "열기";
+        document.getElementById("err").textContent = "비밀번호가 맞지 않습니다.";
+      }
+    };
+  }
+  async function load() {
+    try { pack = await fetchPack(); }
+    catch (e) { if (!key) main.innerHTML = `<div class="msg">스케줄을 불러오지 못했습니다.<br>잠시 후 다시 열어 주세요.</div>`; return; }
+    const raw = key || saved();
+    if (!raw) return askPassword();
+    try { draw(await open(raw)); key = raw; }
+    catch (e) { key = null; try { localStorage.removeItem(KEY); } catch (e2) {} askPassword(); }   // 비밀번호가 바뀌었으면 다시 묻기
+  }
+  lockBtn.onclick = () => { key = null; try { localStorage.removeItem(KEY); } catch (e) {} askPassword(); };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && key) load(); });
+  setInterval(() => { if (!document.hidden && key) load(); }, 5 * 60 * 1000);   // 열어 둔 동안 5분마다 새로
+  load();
+})();
+</script>
+</body>
+</html>
